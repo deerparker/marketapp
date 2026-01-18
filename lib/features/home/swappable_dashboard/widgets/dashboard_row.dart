@@ -39,7 +39,8 @@ class DashboardRow extends ConsumerWidget {
 
     // Calculate how many cells are occupied in this row
     int occupiedCells = 0;
-    for (final slot in slots) {
+    final validSlots = slots.where((s) => s.itemId != null).toList();
+    for (final slot in validSlots) {
       occupiedCells += slot.size == SlotSize.small
           ? 1
           : slot.size == SlotSize.medium
@@ -57,7 +58,7 @@ class DashboardRow extends ConsumerWidget {
     }
 
     // Combine actual slots with empty fill slots
-    final allSlots = [...slots, ...emptySlots];
+    final allSlots = [...validSlots, ...emptySlots];
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 16.0),
@@ -94,12 +95,7 @@ class DashboardRow extends ConsumerWidget {
 
   void _showResizeDialog(BuildContext context, WidgetRef ref, SlotData slot) {
     final dashboard = ref.read(dashboardProvider);
-
     final rowData = dashboard.rows.firstWhere((r) => r.rowId == rowId);
-
-    // We need to pass the *full* list of slots (persistent + empty) to correctly calculate available space?
-    // Actually, available sizes logic depends on *other* slots in the row.
-    // Logic from original file:
 
     // Find the item if this slot has one
     final item = slot.itemId != null
@@ -120,45 +116,44 @@ class DashboardRow extends ConsumerWidget {
     // Count occupied cells by OTHER slots
     int occupiedCellsByOthers = 0;
     for (var s in rowData.slots) {
+      if (s.itemId == null) continue; // Ignore ghost slots
       if (s.id != slot.id) {
-        // This `slot.id` might be a placeholder ID ('empty_...')?
-        // If it's a placeholder, it's NOT in `rowData.slots` yet!
-        // So if we are resizing a placeholder, `rowData.slots` contains only the REAL slots.
-        // Wait, `SlotData slot` passed here comes from `allSlots` which includes placeholders.
-        // If `slot` is placeholder, it is NOT in `rowData.slots`.
-        occupiedCellsByOthers += s.size == SlotSize.small
+        int sizeVal = s.size == SlotSize.small
             ? 1
             : s.size == SlotSize.medium
             ? 2
             : 4;
-      } else {
-        // It IS in `rowData.slots` (it's a real slot), so we ignore ITs size to see what's available if we remove it/resize it.
-        // Effectively we sum all OTHER slots.
+        occupiedCellsByOthers += sizeVal;
       }
     }
-
-    // If `slot` is a placeholder, `rowData.slots` contains all persistent slots, none of which are `slot`.
-    // So `occupiedCellsByOthers` is just the sum of all persistent slots.
 
     // Check which sizes fit
     // Available space = cellsPerRow - occupiedCellsByOthers
     final remainingSpace = cellsPerRow - occupiedCellsByOthers;
 
     if (remainingSpace >= 1) availableSizes.add(SlotSize.small);
-    if (remainingSpace >= 2) {
-      // Check content requirements
-      final requiresMediumOrLarger =
-          item?.type == DashboardWidgetType.recentTransactions;
-      if (!requiresMediumOrLarger || true) {
-        // Logic from original
-        availableSizes.add(SlotSize.medium);
+    if (remainingSpace >= 2) availableSizes.add(SlotSize.medium);
+    if (remainingSpace >= 4) availableSizes.add(SlotSize.large);
+
+    // Filter sizes based on item type requirements
+    if (item != null) {
+      switch (item.type) {
+        case DashboardWidgetType.services:
+          // Quick links (Services) work best as Small, but allow Medium.
+          // Restrict Large as it looks broken.
+          availableSizes.removeWhere((s) => s == SlotSize.large);
+          break;
+        case DashboardWidgetType.recentTransactions:
+          // Transactions need at least Medium, prefer Large
+          availableSizes.removeWhere((s) => s == SlotSize.small);
+          break;
+        default:
+          // Accounts and Goals can be any size
+          break;
       }
     }
-    if (remainingSpace >= 4) {
-      availableSizes.add(SlotSize.large);
-    }
 
-    // Remove current size from options?
+    // Remove current size from options
     availableSizes.remove(slot.size);
 
     if (availableSizes.isEmpty) {

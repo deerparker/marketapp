@@ -21,16 +21,18 @@ class DashboardWidgetContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: Colors.white, // Standardize to White
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            blurRadius: 4, // Match BankProductCard
+            offset: const Offset(0, 2), // Match BankProductCard
           ),
         ],
-        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+        border: Border.all(
+          color: Colors.grey.withOpacity(0.2),
+        ), // Match BankProductCard
       ),
       child: Material(
         color: Colors.transparent,

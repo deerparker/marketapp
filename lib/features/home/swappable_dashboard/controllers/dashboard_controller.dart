@@ -75,7 +75,7 @@ class DashboardController extends StateNotifier<DashboardState> {
                         itemId: s['itemId'],
                       ),
                     )
-                    // Purge empty slots on load to fix "ghost tiles" issue
+                    // Purge empty slots on load (basic check)
                     .where((s) => s.itemId != null)
                     .toList(),
               ),
@@ -83,6 +83,7 @@ class DashboardController extends StateNotifier<DashboardState> {
             .toList();
 
         state = state.copyWith(items: loadedItems, rows: loadedRows);
+        _validateState(); // Thorough cleanup of dead references
         return; // Early return if successful
       } catch (e) {
         debugPrint('Error loading dashboard config: $e');
@@ -91,6 +92,36 @@ class DashboardController extends StateNotifier<DashboardState> {
 
     // Fallback / Initial State
     _initializeDefaultState();
+  }
+
+  void _validateState() {
+    // 1. Remove slots that point to non-existent items
+    // 2. Remove items that are not in any slot (optional, but keeps clean)
+    final validItemIds = state.items.map((i) => i.id).toSet();
+
+    final cleanedRows = state.rows.map((row) {
+      final validSlots = row.slots.where((slot) {
+        if (slot.itemId == null) return false; // Remove persistence ghosts
+        return validItemIds.contains(slot.itemId); // Remove dead links
+      }).toList();
+      return RowData(rowId: row.rowId, slots: validSlots);
+    }).toList();
+
+    // 3. Ensure we didn't empty out rows completely?
+    // Actually empty rows are fine, but let's keep rows cleaner.
+
+    if (cleanedRows.length != state.rows.length ||
+        cleanedRows.any(
+          (r) =>
+              r.slots.length !=
+              state.rows.firstWhere((old) => old.rowId == r.rowId).slots.length,
+        )) {
+      debugPrint(
+        'DashboardController: Fix/Validated state by removing dead slots/ghosts.',
+      );
+      state = state.copyWith(rows: cleanedRows);
+      _saveConfig();
+    }
   }
 
   void _initializeDefaultState() {
