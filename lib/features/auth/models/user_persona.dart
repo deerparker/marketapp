@@ -5,6 +5,7 @@ class UserPersona {
   final String description;
   final String avatarChar;
   final String preferredMarketplaceCategory;
+  final bool showPersonalizedDashboard;
 
   const UserPersona({
     required this.id,
@@ -13,7 +14,30 @@ class UserPersona {
     required this.description,
     required this.avatarChar,
     required this.preferredMarketplaceCategory,
+    this.showPersonalizedDashboard = false,
   });
+
+  UserPersona copyWith({
+    String? id,
+    String? name,
+    String? segment,
+    String? description,
+    String? avatarChar,
+    String? preferredMarketplaceCategory,
+    bool? showPersonalizedDashboard,
+  }) {
+    return UserPersona(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      segment: segment ?? this.segment,
+      description: description ?? this.description,
+      avatarChar: avatarChar ?? this.avatarChar,
+      preferredMarketplaceCategory:
+          preferredMarketplaceCategory ?? this.preferredMarketplaceCategory,
+      showPersonalizedDashboard:
+          showPersonalizedDashboard ?? this.showPersonalizedDashboard,
+    );
+  }
 
   static const List<UserPersona> presets = [
     UserPersona(

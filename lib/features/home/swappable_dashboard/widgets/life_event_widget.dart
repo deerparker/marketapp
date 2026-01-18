@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../financial_events/providers/financial_events_provider.dart';
 import '../../../financial_events/models/financial_event.dart';
 import '../models/items.dart';
+import '../../widgets/financial_goal_card.dart';
 import 'dashboard_widget_container.dart';
 
 // --- Configurable Life Event Widget ---
@@ -18,7 +20,7 @@ class LifeEventWidget extends ConsumerWidget {
 
     return eventsAsync.when(
       data: (events) {
-        // Find the specific event, or null if not found
+        // Find the specific event
         FinancialEvent? event;
         try {
           event = events.firstWhere((e) => e.id == eventId);
@@ -26,107 +28,76 @@ class LifeEventWidget extends ConsumerWidget {
           event = null;
         }
 
-        // Fallback: If not found, use first available event if list not empty
+        // Fallback: Use first available if not found
         if (event == null && events.isNotEmpty) {
           event = events.first;
         }
 
         if (event == null) {
           return DashboardWidgetContainer(
-            onTap: onTap,
-            title: 'Up Next',
+            onTap: () {
+              // Redirect to "Add Event" if none found
+              context.push('/banking/add-event');
+            },
+            title: 'My Goals',
             color: item.color,
-            child: const Center(
+            child: Center(
               child: Padding(
-                padding: EdgeInsets.all(8.0),
-                child: Text(
-                  'Goal not found\nCreate goals in Products',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                padding: const EdgeInsets.all(8.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.add_circle_outline,
+                      color: Colors.grey[400],
+                      size: 24,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Rate goals in Banking',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+                    ),
+                  ],
                 ),
               ),
             ),
           );
         }
 
-        // Calculate todo progress
-        final totalTodos = event.selectedTodos.length;
-        final completedTodos = event.selectedTodos
-            .where((t) => t.isCompleted)
-            .length;
-        final daysUntil = event.date.difference(DateTime.now()).inDays;
+        // Calculate progress - Unused in this widget currently as we pass event to card
+        // final progress = event.selectedTodos.isEmpty
+        //     ? 0.0
+        //     : event.selectedTodos.where((t) => t.isCompleted).length /
+        //           event.selectedTodos.length;
 
-        return DashboardWidgetContainer(
-          onTap: onTap,
-          title: 'Up Next',
-          color: item.color,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  event.title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12, // Slightly smaller
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (item.size != SlotSize.small) const SizedBox(height: 2),
-                if (daysUntil >= 0)
-                  Text(
-                    daysUntil == 0 ? 'Today!' : '$daysUntil days away',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: daysUntil == 0
-                          ? Theme.of(context).primaryColor
-                          : Colors.grey[600],
-                      fontWeight: daysUntil == 0
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                    ),
-                  ),
-                // Only show progress for medium/large widgets to avoid overflow
-                if (item.size != SlotSize.small && totalTodos > 0) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: LinearProgressIndicator(
-                          value: completedTodos / totalTodos,
-                          backgroundColor: Colors.grey[300],
-                          color: item.color,
-                          minHeight: 2, // Thinner
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '$completedTodos/$totalTodos',
-                        style: TextStyle(fontSize: 9, color: Colors.grey[600]),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
+        // Use the same Container design as BankingScreen > _buildGridView
+        // We wrap it in our DashboardWidgetContainer to handle the "swappable" frame if needed,
+        // OR we can just return the card itself.
+        // DashboardWidgetContainer adds a header if we want one.
+        // Let's use DashboardWidgetContainer for consistency with other swappable widgets,
+        // but style the inner content to match BankingScreen cards.
+
+        // Use a final variable for closure capture to ensure non-nullability
+        final safeEvent = event;
+
+        // Use shared FinancialGoalCard
+        return FinancialGoalCard(
+          event: safeEvent,
+          onTap: onTap ?? () => context.push('/banking/event/${safeEvent.id}'),
         );
       },
       loading: () => DashboardWidgetContainer(
-        onTap: onTap,
-        title: 'Up Next',
+        title: 'Loading...',
         color: item.color,
-        child: const Center(child: CircularProgressIndicator()),
+        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
       ),
-      error: (e, s) => DashboardWidgetContainer(
-        onTap: onTap,
-        title: 'Up Next',
+      error: (_, __) => DashboardWidgetContainer(
+        title: 'Error',
         color: item.color,
-        child: Center(child: Text('Error: $e')),
+        child: const Center(
+          child: Icon(Icons.error_outline, color: Colors.red),
+        ),
       ),
     );
   }

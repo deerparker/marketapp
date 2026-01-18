@@ -41,6 +41,7 @@ void main() {
       description: 'Test Description',
       avatarChar: 'T',
       preferredMarketplaceCategory: 'Test',
+      showPersonalizedDashboard: true,
     );
 
     await tester.pumpWidget(
@@ -118,6 +119,7 @@ void main() {
       description: 'Test Description',
       avatarChar: 'T',
       preferredMarketplaceCategory: 'Test',
+      showPersonalizedDashboard: true,
     );
 
     await tester.pumpWidget(

@@ -56,6 +56,23 @@ class ProfileScreen extends ConsumerWidget {
               onTap: () => context.push('/profile/marketplace-settings'),
             ),
             const Divider(),
+            if (user != null)
+              SwitchListTile(
+                secondary: Icon(
+                  Icons.dashboard_customize_outlined,
+                  color: Colors.grey[700],
+                ),
+                title: const Text('Personalized Dashboard'),
+                subtitle: const Text('Show widgets and goals on home'),
+                value: user.showPersonalizedDashboard,
+                onChanged: (value) {
+                  final updated = user.copyWith(
+                    showPersonalizedDashboard: value,
+                  );
+                  ref.read(authProvider.notifier).updatePersona(updated);
+                },
+              ),
+            const Divider(),
             const SizedBox(height: 16),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),

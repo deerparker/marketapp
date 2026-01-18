@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../controllers/dashboard_controller.dart';
-import 'dashboard_widgets.dart';
+// import 'dashboard_widgets.dart'; // Removed to avoid duplicate exports
 import '../models/items.dart';
 import 'wobble_widget.dart';
 import '../views/add_widget_sheet.dart';
+// import 'account_widget.dart'; // Already imported via other means or duplicate?
+import 'account_widget.dart';
+import 'life_event_widget.dart';
+import 'quick_link_widget.dart';
 
 class DashboardSlot extends ConsumerStatefulWidget {
   final String rowId;
@@ -243,9 +247,11 @@ class _DashboardSlotState extends ConsumerState<DashboardSlot> {
     switch (item.type) {
       case DashboardWidgetType.accountBalance:
       case DashboardWidgetType.recentTransactions:
-        return AccountWidget(item: item, onTap: onTap);
+        // Pass null so the widget uses its internal navigation logic
+        return AccountWidget(item: item, onTap: null);
       case DashboardWidgetType.lifeEvents:
-        return LifeEventWidget(item: item, onTap: onTap);
+        // Pass null so the widget uses its internal navigation logic
+        return LifeEventWidget(item: item, onTap: null);
       case DashboardWidgetType.services:
         return QuickLinkWidget(item: item, onTap: onTap);
       default:

@@ -75,6 +75,8 @@ class DashboardController extends StateNotifier<DashboardState> {
                         itemId: s['itemId'],
                       ),
                     )
+                    // Purge empty slots on load to fix "ghost tiles" issue
+                    .where((s) => s.itemId != null)
                     .toList(),
               ),
             )
@@ -282,11 +284,7 @@ class DashboardController extends StateNotifier<DashboardState> {
     final newRows = state.rows.map((r) {
       return RowData(
         rowId: r.rowId,
-        slots: r.slots.map((s) {
-          if (s.itemId == itemId)
-            return SlotData(id: s.id, size: s.size, itemId: null);
-          return s;
-        }).toList(),
+        slots: r.slots.where((s) => s.itemId != itemId).toList(),
       );
     }).toList();
     state = state.copyWith(rows: newRows);
@@ -337,11 +335,9 @@ class DashboardController extends StateNotifier<DashboardState> {
 
     // 3. Update State
     // Remove from source
-    final newSourceSlots = sourceRow.slots.map((s) {
-      if (s.id == sourceSlot!.id)
-        return SlotData(id: s.id, size: s.size, itemId: null);
-      return s;
-    }).toList();
+    final newSourceSlots = sourceRow.slots
+        .where((s) => s.id != sourceSlot!.id)
+        .toList();
 
     // If target has item, swap it back to source? Or just overwrite?
     // For simplicity, let's swap if source and target are different.
