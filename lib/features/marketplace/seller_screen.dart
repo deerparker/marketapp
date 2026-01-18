@@ -402,17 +402,19 @@ class _DisputeReasonSelectorState extends State<_DisputeReasonSelector> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: _reasons.map((reason) {
-        return RadioListTile<String>(
-          title: Text(reason, style: const TextStyle(fontSize: 14)),
-          value: reason,
-          groupValue: _selectedReason,
-          onChanged: (value) => setState(() => _selectedReason = value),
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-        );
-      }).toList(),
+    return RadioGroup<String>(
+      groupValue: _selectedReason,
+      onChanged: (value) => setState(() => _selectedReason = value),
+      child: Column(
+        children: _reasons.map((reason) {
+          return RadioListTile<String>(
+            title: Text(reason, style: const TextStyle(fontSize: 14)),
+            value: reason,
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+          );
+        }).toList(),
+      ),
     );
   }
 }

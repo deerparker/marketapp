@@ -2,10 +2,18 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart';
 import '../../../../core/database/app_database.dart';
+import '../../../auth/providers/auth_provider.dart';
 
 // Provider for the Database instance
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
-  return AppDatabase();
+  final user = ref.watch(authProvider);
+  final dbName = user != null ? 'db_${user.id}' : 'db_guest';
+
+  final db = AppDatabase(dbName: dbName);
+  // Ensure we close the database when the provider is disposed (e.g. user logs out/switches)
+  ref.onDispose(db.close);
+
+  return db;
 });
 
 // Stream provider for owned products

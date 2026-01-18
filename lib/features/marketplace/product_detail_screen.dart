@@ -39,16 +39,23 @@ class ProductDetailScreen extends ConsumerWidget {
             AspectRatio(
               aspectRatio: 1.0,
               child: product.thumbnail != null
-                  ? CachedNetworkImage(
-                      imageUrl: AppConstants.sanitizeImageUrl(
-                        product.thumbnail!,
-                      ),
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) =>
-                          Container(color: Colors.grey[200]),
-                      errorWidget: (context, url, error) =>
-                          const Icon(Icons.error),
-                    )
+                  ? (product.thumbnail!.startsWith('assets/')
+                        ? Image.asset(
+                            product.thumbnail!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(color: Colors.grey[200]),
+                          )
+                        : CachedNetworkImage(
+                            imageUrl: AppConstants.sanitizeImageUrl(
+                              product.thumbnail!,
+                            ),
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) =>
+                                Container(color: Colors.grey[200]),
+                            errorWidget: (context, url, error) =>
+                                const Icon(Icons.error),
+                          ))
                   : Container(
                       color: Colors.grey[200],
                       child: const Center(
@@ -241,7 +248,8 @@ class ProductDetailScreen extends ConsumerWidget {
                           },
                           loading: () =>
                               const Center(child: CircularProgressIndicator()),
-                          error: (_, __) => const Text('Error loading options'),
+                          error: (err, stack) =>
+                              const Text('Error loading options'),
                         );
                       },
                     ),

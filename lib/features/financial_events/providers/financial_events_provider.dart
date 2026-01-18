@@ -452,7 +452,7 @@ final eventMarketplaceRecommendationsProvider =
           return matched;
         },
         loading: () => [],
-        error: (_, __) => [],
+        error: (err, stack) => [],
       );
     });
 

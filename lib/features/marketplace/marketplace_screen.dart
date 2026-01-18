@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'marketplace_provider.dart';
 import 'widgets/product_card_widget.dart';
 import 'widgets/cart_badge_widget.dart';
+import '../home/widgets/profile_icon_button.dart';
+import '../auth/providers/auth_provider.dart';
 
 class MarketplaceScreen extends ConsumerStatefulWidget {
   const MarketplaceScreen({super.key});
@@ -16,6 +18,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   bool _isSearching = false;
+  bool _initialized = false;
 
   @override
   void dispose() {
@@ -25,6 +28,15 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Initialize category based on persona
+    if (!_initialized) {
+      final persona = ref.watch(authProvider);
+      if (persona != null) {
+        _selectedCategory = persona.preferredMarketplaceCategory;
+      }
+      _initialized = true; // Prevent overwriting user selection
+    }
+
     final productsAsync = ref.watch(marketplaceProvider);
 
     return Scaffold(
@@ -39,7 +51,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                   hintStyle: TextStyle(
                     color: Theme.of(
                       context,
-                    ).colorScheme.onSurface.withOpacity(0.6),
+                    ).colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
                 ),
                 style: TextStyle(
@@ -129,7 +141,10 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
               });
             },
           ),
-          const CartBadgeWidget(),
+          CartBadgeWidget(),
+          SizedBox(width: 8),
+          ProfileIconButton(),
+          SizedBox(width: 16),
         ],
       ),
       body: productsAsync.when(
@@ -263,7 +278,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: Icon(icon, color: color, size: 20),

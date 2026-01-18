@@ -114,8 +114,9 @@ class _ProductSetupScreenState extends ConsumerState<ProductSetupScreen> {
                         : null,
                   ),
                   validator: (value) {
-                    if (value == null || value.isEmpty)
+                    if (value == null || value.isEmpty) {
                       return 'Please enter an amount';
+                    }
                     final val = double.tryParse(value);
                     if (val == null) return 'Invalid amount';
                     if (widget.product.minAmount != null &&

@@ -40,19 +40,30 @@ class ProductCardWidget extends ConsumerWidget {
           children: [
             Expanded(
               child: product.thumbnail != null
-                  ? CachedNetworkImage(
-                      imageUrl: AppConstants.sanitizeImageUrl(
-                        product.thumbnail!,
-                      ),
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      placeholder: (context, url) =>
-                          Container(color: Colors.grey[200]),
-                      errorWidget: (context, url, error) => Container(
-                        color: Colors.grey[200],
-                        child: const Icon(Icons.image_not_supported),
-                      ),
-                    )
+                  ? (product.thumbnail!.startsWith('assets/')
+                        ? Image.asset(
+                            product.thumbnail!,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                                  color: Colors.grey[200],
+                                  child: const Icon(Icons.broken_image),
+                                ),
+                          )
+                        : CachedNetworkImage(
+                            imageUrl: AppConstants.sanitizeImageUrl(
+                              product.thumbnail!,
+                            ),
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            placeholder: (context, url) =>
+                                Container(color: Colors.grey[200]),
+                            errorWidget: (context, url, error) => Container(
+                              color: Colors.grey[200],
+                              child: const Icon(Icons.image_not_supported),
+                            ),
+                          ))
                   : Container(
                       color: Colors.grey[200],
                       child: const Center(
@@ -135,7 +146,7 @@ class ProductCardWidget extends ConsumerWidget {
                       );
                     },
                     loading: () => const SizedBox(height: 12),
-                    error: (_, __) => const SizedBox(),
+                    error: (err, stack) => const SizedBox(),
                   ),
                   const SizedBox(height: 4),
                   if (product.rating > 0)

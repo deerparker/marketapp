@@ -1,7 +1,3 @@
-# Customer App
-
-A Flutter application for the Bank & Marketplace demo.
-
 ## Getting Started
 
 ### Prerequisites
@@ -19,7 +15,7 @@ The app uses environment variables to configure its behavior, specifically for t
 #### Running Modes
 
 **1. Offline Demo Mode (Default)**
-Run the app entirely without a backend. All data (bank transactions, marketplace products) is stubbed locally.
+Run the app entirely without a backend. All data is stubbed locally.
 
 **Setup:**
 Create a `.env` file with:

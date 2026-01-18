@@ -1,9 +1,10 @@
 import 'package:customer_app/core/database/app_database.dart';
+import 'package:customer_app/features/home/widgets/profile_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'banking_provider.dart';
+import 'package:customer_app/features/auth/providers/auth_provider.dart';
 import 'view_preferences_provider.dart';
 import '../financial_events/providers/financial_events_provider.dart';
 import '../financial_events/models/financial_event.dart';
@@ -14,97 +15,85 @@ class BankingScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final transactions = ref.watch(transactionsProvider);
-    final currencyFormat = NumberFormat.simpleCurrency();
-    final dateFormat = DateFormat.MMMd();
+    final persona = ref.watch(authProvider);
 
     return Scaffold(
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
             floating: true,
-            title: const Text('Market Bank'),
+            title: const Text('Products'),
             actions: [
               IconButton(
                 onPressed: () {},
                 icon: const Icon(Icons.notifications_outlined),
               ),
               const SizedBox(width: 8),
-              const CircleAvatar(
-                radius: 16,
-                backgroundColor: Colors.grey,
-                child: Icon(Icons.person, size: 20, color: Colors.white),
-              ),
+              const ProfileIconButton(),
               const SizedBox(width: 16),
             ],
           ),
 
-          // Owned Products Section
-          const SliverToBoxAdapter(child: _BankProductsSection()),
-          // Active Life Events Section
-          const SliverToBoxAdapter(child: _LifeEventsSection()),
-          SliverPadding(
-            padding: const EdgeInsets.all(16.0),
-            sliver: SliverToBoxAdapter(
-              child: Text(
-                'Recent Transactions',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-          ),
-          transactions.when(
-            data: (data) => SliverList(
-              delegate: SliverChildBuilderDelegate((context, index) {
-                final transaction = data[index];
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
-                    child: Icon(
-                      transaction.isDebit
-                          ? Icons.shopping_bag
-                          : Icons.attach_money,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+          // Header Section
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'How can we help you today?',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  title: Text(transaction.title),
-                  subtitle: Text(transaction.subtitle),
-                  trailing: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${transaction.isDebit ? "-" : "+"}${currencyFormat.format(transaction.amount)}',
-                        style: TextStyle(
-                          color: transaction.isDebit
-                              ? Colors.black
-                              : Colors.green,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        dateFormat.format(transaction.date),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                );
-              }, childCount: data.length),
-            ),
-            loading: () => const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(32.0),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ),
-            error: (email, stack) => SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Center(child: Text('Error: $email')),
+                  const SizedBox(height: 8),
+                  if (persona != null)
+                    Text(
+                      'Based on your profile as a ${persona.segment}, here are some suggestions.',
+                      style: TextStyle(color: Colors.grey[600]),
+                    ),
+                ],
               ),
             ),
           ),
+
+          // Active Life Events Section (Personalized)
+          const SliverToBoxAdapter(child: _LifeEventsSection()),
+
+          // Browse Products Button (New)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 24.0,
+              ),
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.all(16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () {
+                  // Navigate to a generic products list or just scroll down
+                  // For now, just a visual element as per requirements
+                  context.push('/banking/bank-products');
+                },
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text('Just let me look at products'),
+                    SizedBox(width: 8),
+                    Icon(Icons.arrow_forward),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Owned Products Section
+          const SliverToBoxAdapter(child: _BankProductsSection()),
         ],
       ),
     );
@@ -243,7 +232,7 @@ class _LifeEventsSection extends ConsumerWidget {
               leading: CircleAvatar(
                 backgroundColor: Theme.of(
                   context,
-                ).primaryColor.withOpacity(0.1),
+                ).primaryColor.withValues(alpha: 0.1),
                 child: Icon(
                   _getIconForType(event.type),
                   color: Theme.of(context).primaryColor,
@@ -313,7 +302,7 @@ class _LifeEventsSection extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -528,7 +517,7 @@ class _BankProductsSection extends ConsumerWidget {
               leading: CircleAvatar(
                 backgroundColor: Theme.of(
                   context,
-                ).primaryColor.withOpacity(0.1),
+                ).primaryColor.withValues(alpha: 0.1),
                 child: Icon(
                   _getIconForType(product.type),
                   color: Theme.of(context).primaryColor,
@@ -578,7 +567,7 @@ class _BankProductsSection extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),

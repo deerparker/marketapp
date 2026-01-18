@@ -165,32 +165,34 @@ class MarketplaceSettingsScreen extends ConsumerWidget {
               'Choose how much of your personal information is shared with sellers when you contact them:',
             ),
             const SizedBox(height: 12),
-            RadioListTile<DataShareLevel>(
-              title: const Text('Anonymous'),
-              subtitle: const Text('No personal details shared with sellers'),
-              value: DataShareLevel.anonymous,
+            RadioGroup<DataShareLevel>(
               groupValue: settings.dataShareLevel,
               onChanged: (value) => ref
                   .read(privacySettingsProvider.notifier)
                   .setDataShareLevel(value!),
-            ),
-            RadioListTile<DataShareLevel>(
-              title: const Text('Limited'),
-              subtitle: const Text('Partial postcode area, first name initial'),
-              value: DataShareLevel.limited,
-              groupValue: settings.dataShareLevel,
-              onChanged: (value) => ref
-                  .read(privacySettingsProvider.notifier)
-                  .setDataShareLevel(value!),
-            ),
-            RadioListTile<DataShareLevel>(
-              title: const Text('Extended'),
-              subtitle: const Text('First name, full postcode area'),
-              value: DataShareLevel.extended,
-              groupValue: settings.dataShareLevel,
-              onChanged: (value) => ref
-                  .read(privacySettingsProvider.notifier)
-                  .setDataShareLevel(value!),
+              child: Column(
+                children: [
+                  RadioListTile<DataShareLevel>(
+                    title: const Text('Anonymous'),
+                    subtitle: const Text(
+                      'No personal details shared with sellers',
+                    ),
+                    value: DataShareLevel.anonymous,
+                  ),
+                  RadioListTile<DataShareLevel>(
+                    title: const Text('Limited'),
+                    subtitle: const Text(
+                      'Partial postcode area, first name initial',
+                    ),
+                    value: DataShareLevel.limited,
+                  ),
+                  RadioListTile<DataShareLevel>(
+                    title: const Text('Extended'),
+                    subtitle: const Text('First name, full postcode area'),
+                    value: DataShareLevel.extended,
+                  ),
+                ],
+              ),
             ),
           ],
         ),

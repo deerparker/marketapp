@@ -91,7 +91,7 @@ class _OwnedProductDetailScreenState
               if (!_isEditing)
                 IconButton(
                   icon: const Icon(Icons.delete),
-                  onPressed: () => _showDeleteConfirmation(context, product),
+                  onPressed: () => _showDeleteConfirmation(product),
                   tooltip: 'Delete',
                 ),
             ],
@@ -133,7 +133,7 @@ class _OwnedProductDetailScreenState
                       radius: 28,
                       backgroundColor: Theme.of(
                         context,
-                      ).primaryColor.withOpacity(0.1),
+                      ).primaryColor.withValues(alpha: 0.1),
                       child: Icon(
                         _getIconForType(product.type),
                         color: Theme.of(context).primaryColor,
@@ -284,10 +284,7 @@ class _OwnedProductDetailScreenState
     }
   }
 
-  Future<void> _showDeleteConfirmation(
-    BuildContext context,
-    OwnedProduct product,
-  ) async {
+  Future<void> _showDeleteConfirmation(OwnedProduct product) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -313,12 +310,13 @@ class _OwnedProductDetailScreenState
       await ref
           .read(ownedProductsNotifierProvider.notifier)
           .removeProduct(product.id);
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('${product.name} removed')));
-        context.go('/banking');
-      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('${product.name} removed')));
+      context.go('/banking');
     }
   }
 

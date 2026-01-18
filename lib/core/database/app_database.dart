@@ -88,7 +88,7 @@ class OwnedProducts extends Table {
 
 @DriftDatabase(tables: [OwnedProducts, LifeEvents])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase({String dbName = 'db'}) : super(_openConnection(dbName));
 
   @override
   int get schemaVersion => 2; // Incremented version
@@ -164,10 +164,10 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
-LazyDatabase _openConnection() {
+LazyDatabase _openConnection(String dbName) {
   return LazyDatabase(() async {
     final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'db.sqlite'));
+    final file = File(p.join(dbFolder.path, '$dbName.sqlite'));
 
     // Also work around limitations on old Android versions
     if (Platform.isAndroid) {
