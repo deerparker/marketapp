@@ -22,7 +22,7 @@ class UserPersona {
       segment: 'Student',
       description: 'Budget-focused, tech-savvy, looking for deals.',
       avatarChar: 'A',
-      preferredMarketplaceCategory: 'Electronics',
+      preferredMarketplaceCategory: 'education',
     ),
     UserPersona(
       id: 'professional',
@@ -30,7 +30,7 @@ class UserPersona {
       segment: 'Young Professional',
       description: 'Growing income, interested in investing & travel.',
       avatarChar: 'S',
-      preferredMarketplaceCategory: 'Fashion',
+      preferredMarketplaceCategory: 'travel',
     ),
     UserPersona(
       id: 'family',
@@ -38,7 +38,7 @@ class UserPersona {
       segment: 'Established Family',
       description: 'Mortgage, insurance, savings for children.',
       avatarChar: 'T',
-      preferredMarketplaceCategory: 'Home',
+      preferredMarketplaceCategory: 'housing',
     ),
     UserPersona(
       id: 'retiree',
@@ -46,7 +46,7 @@ class UserPersona {
       segment: 'Retiree',
       description: 'High wealth, pension management, leisure.',
       avatarChar: 'J',
-      preferredMarketplaceCategory: 'Health',
+      preferredMarketplaceCategory: 'retirement',
     ),
   ];
 }

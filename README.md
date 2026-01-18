@@ -32,7 +32,7 @@ Create a `.env` file with:
 ```env
 USE_MOCK_BACKEND=false
 API_BASE_URL=http://localhost:9000  # Update with your backend URL
-PUBLISHABLE_API_KEY=pk_test_12345
+PUBLISHABLE_API_KEY=super_secure_key
 ```
 
 ### Running the App

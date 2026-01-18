@@ -173,7 +173,7 @@ class StubDataGenerator {
     },
     'travel': {
       'images': _getImages('travel'),
-      'tags': ['buyingCar', 'vacation', 'trip'],
+      'tags': ['vacation', 'trip'],
       'titles': [
         'Luxury Caribbean Cruise',
         'European Rail Pass',
@@ -231,7 +231,7 @@ class StubDataGenerator {
       final category = _categories[categoryKey]!;
       final titles = category['titles'] as List<String>;
       final title = titles[random.nextInt(titles.length)];
-      final tags = category['tags'] as List<String>;
+      final tags = [...(category['tags'] as List<String>), categoryKey];
 
       final images = category['images'] as List<String>;
       final image = images[random.nextInt(images.length)];

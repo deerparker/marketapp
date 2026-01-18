@@ -1,1045 +1,811 @@
-import 'dart:math' as math;
-
-import 'package:customer_app/features/home/swappable_dashboard/items.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
+import 'items.dart';
+import 'dashboard_config.dart';
+import 'dashboard_widgets.dart';
+import '../../banking/banking_provider.dart';
+import '../../financial_events/providers/financial_events_provider.dart';
 
-class SwappableDashboard extends ConsumerStatefulWidget {
-  /// HomeScreen is the default screen when the user is authenticated
-  /// Holds no [state], only UI.
-  const SwappableDashboard({super.key});
+class DashboardArea extends ConsumerStatefulWidget {
+  const DashboardArea({super.key});
 
   @override
-  ConsumerState<SwappableDashboard> createState() => _SwappableDashboardState();
+  ConsumerState<DashboardArea> createState() => _DashboardAreaState();
 }
 
-class _SwappableDashboardState extends ConsumerState<SwappableDashboard> {
-  late List<ItemData> items;
-  late List<RowData> rows;
-  bool _locked = true;
-  final int cellsPerRow = 4; // Configurable, minimum 4
+class _DashboardAreaState extends ConsumerState<DashboardArea> {
+  final int cellsPerRow = 4;
   Offset? _lastTapDownPosition;
-
-  @override
-  void initState() {
-    super.initState();
-    // We'll set the initial colors in build, based on theme, so use dummy colors here
-    items = [];
-    rows = [
-      RowData(
-        rowId: UniqueKey().toString(),
-        slots: [SlotData(id: 'slot1', size: SlotSize.large, itemId: 'large')],
-      ),
-      RowData(
-        rowId: UniqueKey().toString(),
-        slots: [
-          SlotData(id: 'slot2', size: SlotSize.medium, itemId: 'medium1'),
-          SlotData(id: 'slot3', size: SlotSize.medium, itemId: 'medium2'),
-        ],
-      ),
-      RowData(
-        rowId: UniqueKey().toString(),
-        slots: [
-          SlotData(id: 'slot4', size: SlotSize.medium),
-          SlotData(id: 'slot5', size: SlotSize.small, itemId: 'small1'),
-          SlotData(id: 'slot6', size: SlotSize.small, itemId: 'small3'),
-        ],
-      ),
-      RowData(
-        rowId: UniqueKey().toString(),
-        slots: [
-          SlotData(id: 'slot7', size: SlotSize.small, itemId: 'small4'),
-          SlotData(id: 'slot8', size: SlotSize.small),
-          SlotData(id: 'slot9', size: SlotSize.small),
-          SlotData(id: 'slot10', size: SlotSize.small),
-        ],
-      ),
-    ];
-    _loadDashboardConfig();
-  }
-
-  Future<void> _saveDashboardConfig() async {
-    final prefs = await SharedPreferences.getInstance();
-    final config = {
-      'items': items
-          .map(
-            (e) => {
-              'id': e.id,
-              'size': e.size.toString(),
-              'color': e.color.value,
-              'label': e.label,
-            },
-          )
-          .toList(),
-      'rows': rows
-          .map(
-            (r) => {
-              'rowId': r.rowId,
-              'slots': r.slots
-                  .map(
-                    (s) => {
-                      'id': s.id,
-                      'size': s.size.toString(),
-                      'itemId': s.itemId,
-                    },
-                  )
-                  .toList(),
-            },
-          )
-          .toList(),
-    };
-    await prefs.setString('swappable_dashboard_config', jsonEncode(config));
-  }
-
-  Future<void> _loadDashboardConfig() async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonStr = prefs.getString('swappable_dashboard_config');
-    if (jsonStr == null) return;
-    try {
-      final config = jsonDecode(jsonStr);
-      final loadedItems = (config['items'] as List)
-          .map(
-            (e) => ItemData(
-              id: e['id'],
-              size: SlotSize.values.firstWhere(
-                (s) => s.toString() == e['size'],
-              ),
-              color: Color(e['color']),
-              label: e['label'],
-            ),
-          )
-          .toList();
-      final loadedRows = (config['rows'] as List)
-          .map(
-            (r) => RowData(
-              rowId: r['rowId'],
-              slots: (r['slots'] as List)
-                  .map(
-                    (s) => SlotData(
-                      id: s['id'],
-                      size: SlotSize.values.firstWhere(
-                        (sz) => sz.toString() == s['size'],
-                      ),
-                      itemId: s['itemId'],
-                    ),
-                  )
-                  .toList(),
-            ),
-          )
-          .toList();
-      setState(() {
-        items = loadedItems;
-        rows = loadedRows;
-      });
-    } catch (e) {
-      // ignore error, fallback to default
-    }
-  }
-
-  void _saveConfigOnChange() {
-    // Call this after any setState that changes items/rows
-    _saveDashboardConfig();
-  }
-
-  // Helper to generate a color from theme
-  Color _itemColorFromIndex(BuildContext context, int index) {
-    final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
-    final secondary = theme.colorScheme.secondary;
-    // Alternate between primary and secondary, with different opacities
-    if (index % 4 == 0) return primary.withOpacity(0.85);
-    if (index % 4 == 1) return secondary.withOpacity(0.85);
-    if (index % 4 == 2) return primary.withOpacity(0.65);
-    return secondary.withOpacity(0.65);
-  }
-
-  void _ensureInitialItems(BuildContext context) {
-    if (items.isNotEmpty) return;
-    items = [
-      ItemData(
-        id: 'large',
-        size: SlotSize.large,
-        color: _itemColorFromIndex(context, 0),
-        label: 'Large',
-      ),
-      ItemData(
-        id: 'medium1',
-        size: SlotSize.medium,
-        color: _itemColorFromIndex(context, 1),
-        label: 'Medium 1',
-      ),
-      ItemData(
-        id: 'medium2',
-        size: SlotSize.medium,
-        color: _itemColorFromIndex(context, 2),
-        label: 'Medium 2',
-      ),
-      ItemData(
-        id: 'small1',
-        size: SlotSize.small,
-        color: _itemColorFromIndex(context, 3),
-        label: 'Small 1',
-      ),
-      ItemData(
-        id: 'small3',
-        size: SlotSize.small,
-        color: _itemColorFromIndex(context, 4),
-        label: 'Small 3',
-      ),
-      ItemData(
-        id: 'small4',
-        size: SlotSize.small,
-        color: _itemColorFromIndex(context, 5),
-        label: 'Small 4',
-      ),
-    ];
-  }
-
-  bool _willDestroyItems(List<SlotData> row, int cellIndex, SlotSize newSize) {
-    // TODO: Implement logic to check if resizing will destroy items (merging cells with items)
-    // For now, always return true if merging would affect more than one cell
-    // (Stub: always warn if changing size)
-    return true;
-  }
-
-  void _changeCellSize(
-    List<SlotData> row,
-    int cellIndex,
-    SlotSize newSize,
-    int rowIndex,
-  ) {
-    int sizeFactor(SlotSize s) => s == SlotSize.large
-        ? 4
-        : s == SlotSize.medium
-        ? 2
-        : 1;
-    int needed = sizeFactor(newSize);
-    int left = cellIndex, right = cellIndex;
-    int covered = sizeFactor(row[cellIndex].size);
-    while (covered < needed && (right + 1 < row.length || left - 1 >= 0)) {
-      if (right + 1 < row.length) {
-        right++;
-        covered += sizeFactor(row[right].size);
-      } else if (left - 1 >= 0) {
-        left--;
-        covered += sizeFactor(row[left].size);
-      } else {
-        break;
-      }
-    }
-    // Special case: splitting a large cell
-    if (row[cellIndex].size == SlotSize.large && newSize != SlotSize.large) {
-      List<SlotData> newRow = [];
-      for (int i = 0; i < left; i++) newRow.add(row[i]);
-      if (newSize == SlotSize.medium) {
-        // Replace with two mediums
-        newRow.add(
-          SlotData(
-            id: row[cellIndex].id,
-            size: SlotSize.medium,
-            itemId: row[cellIndex].itemId,
-          ),
-        );
-        newRow.add(SlotData(id: UniqueKey().toString(), size: SlotSize.medium));
-      } else if (newSize == SlotSize.small) {
-        // Replace with four smalls
-        for (int j = 0; j < 4; j++) {
-          newRow.add(
-            SlotData(
-              id: UniqueKey().toString(),
-              size: SlotSize.small,
-              itemId: (j == 0) ? row[cellIndex].itemId : null,
-            ),
-          );
-        }
-      }
-      for (int i = right + 1; i < row.length; i++) newRow.add(row[i]);
-      // Fill with empty smalls if short
-      int totalUnits = newRow.fold(0, (sum, c) => sum + sizeFactor(c.size));
-      while (totalUnits < cellsPerRow) {
-        newRow.add(SlotData(id: UniqueKey().toString(), size: SlotSize.small));
-        totalUnits++;
-      }
-      // Trim if too long
-      while (totalUnits > cellsPerRow && newRow.isNotEmpty) {
-        final removed = newRow.removeLast();
-        if (removed.itemId != null)
-          items.removeWhere((it) => it.id == removed.itemId);
-        totalUnits -= sizeFactor(removed.size);
-      }
-      setState(() {
-        rows[rowIndex] = RowData(rowId: rows[rowIndex].rowId, slots: newRow);
-      });
-      _saveConfigOnChange();
-      return;
-    }
-    // Special case: splitting a medium cell to small
-    if (row[cellIndex].size == SlotSize.medium && newSize == SlotSize.small) {
-      List<SlotData> newRow = [];
-      for (int i = 0; i < left; i++) newRow.add(row[i]);
-      newRow.add(
-        SlotData(
-          id: UniqueKey().toString(),
-          size: SlotSize.small,
-          itemId: row[cellIndex].itemId,
-        ),
-      );
-      newRow.add(SlotData(id: UniqueKey().toString(), size: SlotSize.small));
-      for (int i = right + 1; i < row.length; i++) newRow.add(row[i]);
-      // Fill with empty smalls if short
-      int totalUnits = newRow.fold(0, (sum, c) => sum + sizeFactor(c.size));
-      while (totalUnits < cellsPerRow) {
-        newRow.add(SlotData(id: UniqueKey().toString(), size: SlotSize.small));
-        totalUnits++;
-      }
-      // Trim if too long
-      while (totalUnits > cellsPerRow && newRow.isNotEmpty) {
-        final removed = newRow.removeLast();
-        if (removed.itemId != null)
-          items.removeWhere((it) => it.id == removed.itemId);
-        totalUnits -= sizeFactor(removed.size);
-      }
-      setState(() {
-        rows[rowIndex] = RowData(rowId: rows[rowIndex].rowId, slots: newRow);
-      });
-      _saveConfigOnChange();
-      return;
-    }
-    for (int i = left; i <= right; i++) {
-      if (i != cellIndex && row[i].itemId != null) {
-        items.removeWhere((it) => it.id == row[i].itemId);
-      }
-    }
-    List<SlotData> newRow = [];
-    for (int i = 0; i < left; i++) newRow.add(row[i]);
-    if (newSize == SlotSize.small) {
-      int totalSmall = 0;
-      for (int i = left; i <= right; i++) totalSmall += sizeFactor(row[i].size);
-      for (int j = 0; j < totalSmall; j++) {
-        newRow.add(
-          SlotData(
-            id: UniqueKey().toString(),
-            size: SlotSize.small,
-            itemId: (j == 0) ? row[cellIndex].itemId : null,
-          ),
-        );
-      }
-    } else {
-      newRow.add(
-        SlotData(
-          id: row[cellIndex].id,
-          size: newSize,
-          itemId: row[cellIndex].itemId,
-        ),
-      );
-    }
-    for (int i = right + 1; i < row.length; i++) newRow.add(row[i]);
-    // Fill with empty smalls if short
-    int totalUnits = newRow.fold(0, (sum, c) => sum + sizeFactor(c.size));
-    while (totalUnits < cellsPerRow) {
-      newRow.add(SlotData(id: UniqueKey().toString(), size: SlotSize.small));
-      totalUnits++;
-    }
-    // Trim if too long
-    while (totalUnits > cellsPerRow && newRow.isNotEmpty) {
-      final removed = newRow.removeLast();
-      if (removed.itemId != null)
-        items.removeWhere((it) => it.id == removed.itemId);
-      totalUnits -= sizeFactor(removed.size);
-    }
-    setState(() {
-      rows[rowIndex] = RowData(rowId: rows[rowIndex].rowId, slots: newRow);
-    });
-    _saveConfigOnChange();
-  }
+  String? _draggingItemId; // Track which item is currently being dragged
 
   @override
   Widget build(BuildContext context) {
-    _ensureInitialItems(context);
-    const double outerPadding = 16.0;
+    final dashboardState = ref.watch(dashboardProvider);
+    final rows = dashboardState.rows;
+    final isLocked = dashboardState.isLocked;
 
+    const double outerPadding = 32.0;
     final availableWidth = MediaQuery.of(context).size.width - outerPadding;
 
-    return Scaffold(
-      appBar: AppBar(
-        // title: const Text('Dashboard'),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-
-        actions: [
-          IconButton(
-            icon: Icon(_locked ? Icons.lock : Icons.lock_open),
-            tooltip: _locked ? 'Unlock' : 'Lock',
-            onPressed: () {
-              setState(() {
-                _locked = !_locked;
-                if (_locked) {
-                  // Remove rows with no placed containers
-                  rows = rows
-                      .where(
-                        (row) => row.slots.any((slot) => slot.itemId != null),
-                      )
-                      .toList();
-                }
-              });
-              _saveConfigOnChange();
-            },
-          ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          shrinkWrap: true,
-          slivers: [
-            SliverList(
-              delegate: SliverChildListDelegate([
-                if (rows.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.inbox, size: 48, color: Colors.grey[400]),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No rows. Tap below to add one.',
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 18,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  for (int rowIndex = 0; rowIndex < rows.length; rowIndex++)
-                    _locked
-                        ? _buildRow(
-                            context,
-                            rows[rowIndex].slots,
-                            rowIndex,
-                            availableWidth,
-                          )
-                        : Dismissible(
-                            key: ValueKey(rows[rowIndex].rowId),
-                            direction: DismissDirection.endToStart,
-                            background: Container(
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                              ),
-                              color: Colors.red[300],
-                              child: const Icon(
-                                Icons.delete,
-                                color: Colors.white,
-                                size: 32,
-                              ),
-                            ),
-                            onDismissed: (_) {
-                              setState(() {
-                                // Remove items in the row
-                                for (final slot in rows[rowIndex].slots) {
-                                  if (slot.itemId != null) {
-                                    items.removeWhere(
-                                      (it) => it.id == slot.itemId,
-                                    );
-                                  }
-                                }
-                                rows.removeAt(rowIndex);
-                              });
-                              _saveConfigOnChange();
-                            },
-                            child: _buildRow(
-                              context,
-                              rows[rowIndex].slots,
-                              rowIndex,
-                              availableWidth,
-                            ),
-                          ),
-                // Add row button (only if unlocked)
-                if (!_locked)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: Colors.grey[400]!, width: 1.2),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        backgroundColor: Colors.transparent,
-                        foregroundColor: Colors.grey[700],
-                        elevation: 0,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          rows.add(
-                            RowData(
-                              rowId: UniqueKey().toString(),
-                              slots: [
-                                SlotData(
-                                  id: UniqueKey().toString(),
-                                  size: SlotSize.medium,
-                                ),
-                                SlotData(
-                                  id: UniqueKey().toString(),
-                                  size: SlotSize.medium,
-                                ),
-                              ],
-                            ),
-                          );
-                        });
-                        _saveConfigOnChange();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(Icons.add, size: 20),
-                            SizedBox(width: 6),
-                            Text(
-                              'Add Row',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w400,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ]),
+    if (rows.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 48),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.dashboard_customize, size: 48, color: Colors.grey[400]),
+            const SizedBox(height: 16),
+            Text(
+              'Dashboard is empty.',
+              style: TextStyle(color: Colors.grey[600], fontSize: 18),
             ),
+            if (!isLocked)
+              TextButton.icon(
+                onPressed: () => ref.read(dashboardProvider.notifier).addRow(),
+                icon: const Icon(Icons.add),
+                label: const Text('Add Row'),
+              ),
           ],
         ),
-      ),
+      );
+    }
+
+    return Column(
+      children: [
+        for (int rowIndex = 0; rowIndex < rows.length; rowIndex++)
+          isLocked
+              ? _buildRow(
+                  context,
+                  rows[rowIndex].rowId,
+                  rows[rowIndex].slots,
+                  availableWidth,
+                  isLocked,
+                )
+              : Dismissible(
+                  key: ValueKey(rows[rowIndex].rowId),
+                  direction: DismissDirection.endToStart,
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    color: Colors.red[300],
+                    child: const Icon(
+                      Icons.delete,
+                      color: Colors.white,
+                      size: 32,
+                    ),
+                  ),
+                  onDismissed: (_) {
+                    ref.read(dashboardProvider.notifier).removeRow(rowIndex);
+                  },
+                  child: _buildRow(
+                    context,
+                    rows[rowIndex].rowId,
+                    rows[rowIndex].slots,
+                    availableWidth,
+                    isLocked,
+                  ),
+                ),
+
+        if (!isLocked)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: OutlinedButton.icon(
+              onPressed: () => ref.read(dashboardProvider.notifier).addRow(),
+              icon: const Icon(Icons.add),
+              label: const Text('Add Row'),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: Colors.grey[400]!),
+                foregroundColor: Colors.grey[700],
+              ),
+            ),
+          ),
+      ],
     );
   }
 
   Widget _buildRow(
     BuildContext context,
+    String rowId,
     List<SlotData> row,
-    int rowIndex,
     double availableWidth,
+    bool isLocked,
   ) {
     const double gap = 8.0;
-    int sizeFactor(SlotSize s) => s == SlotSize.large
-        ? 4
-        : s == SlotSize.medium
-        ? 2
-        : 1;
-    // Pad the row with empty smalls until the sum of size factors is exactly cellsPerRow
-    int totalUnits = row.fold(0, (sum, c) => sum + sizeFactor(c.size));
-    List<SlotData> paddedRow = List.from(row);
-    while (totalUnits < cellsPerRow) {
-      paddedRow.add(SlotData(id: UniqueKey().toString(), size: SlotSize.small));
-      totalUnits++;
-    }
-    // If for some reason totalUnits > cellsPerRow, trim from the end
-    while (totalUnits > cellsPerRow && paddedRow.isNotEmpty) {
-      final removed = paddedRow.removeLast();
-      totalUnits -= sizeFactor(removed.size);
-    }
+
+    // Helper to calculate cell sizes
+    // Large = 4 units, Medium = 2 units, Small = 1 unit
     final smallWidth = (availableWidth - (cellsPerRow - 1) * gap) / cellsPerRow;
     final mediumWidth = smallWidth * 2 + gap;
     final largeWidth = smallWidth * 4 + gap * 3;
-    final cellHeight = smallWidth;
-    // final slotConfigs = {
-    //   SlotSize.large: SlotConfig(smallWidth * 4, cellHeight),
-    //   SlotSize.medium: SlotConfig(smallWidth * 2, cellHeight),
-    //   SlotSize.small: SlotConfig(smallWidth, cellHeight),
-    // };
+    final cellHeight =
+        smallWidth *
+        1.3; // Increased height to prevent overflows (approx 120px on big phones)
+
+    // Calculate how many cells are occupied in this row
+    int occupiedCells = 0;
+    for (final slot in row) {
+      occupiedCells += slot.size == SlotSize.small
+          ? 1
+          : slot.size == SlotSize.medium
+          ? 2
+          : 4;
+    }
+
+    // Calculate how many empty small slots we can add
+    final emptyCells = cellsPerRow - occupiedCells;
+    final emptySlots = <SlotData>[];
+    for (int i = 0; i < emptyCells; i++) {
+      emptySlots.add(
+        SlotData(id: 'empty_${rowId}_$i', size: SlotSize.small, itemId: null),
+      );
+    }
+
+    // Combine actual slots with empty fill slots
+    final allSlots = [...row, ...emptySlots];
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        vertical: 4,
+        horizontal: 16.0,
+      ), // Added horizontal padding
       child: SizedBox(
         width: availableWidth,
+        height: cellHeight,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.start,
           children: [
-            for (int i = 0; i < paddedRow.length; i++) ...[
+            for (int i = 0; i < allSlots.length; i++) ...[
+              if (i > 0) const SizedBox(width: gap),
               SizedBox(
-                width: paddedRow[i].size == SlotSize.small
+                width: allSlots[i].size == SlotSize.small
                     ? smallWidth
-                    : paddedRow[i].size == SlotSize.medium
+                    : allSlots[i].size == SlotSize.medium
                     ? mediumWidth
                     : largeWidth,
                 height: cellHeight,
-                child: GestureDetector(
-                  onDoubleTapDown: (details) {
-                    _lastTapDownPosition = details.globalPosition;
-                  },
-                  onDoubleTap: () async {
-                    if (_lastTapDownPosition == null) return;
-                    final RenderBox overlay =
-                        Overlay.of(context).context.findRenderObject()
-                            as RenderBox;
-                    final position = RelativeRect.fromLTRB(
-                      _lastTapDownPosition!.dx,
-                      _lastTapDownPosition!.dy,
-                      overlay.size.width - _lastTapDownPosition!.dx,
-                      overlay.size.height - _lastTapDownPosition!.dy,
-                    );
-                    // Only show the two other sizes
-                    final currentSize = paddedRow[i].size;
-                    final otherSizes = SlotSize.values
-                        .where((s) => s != currentSize)
-                        .toList();
-                    final newSize = await showMenu<SlotSize>(
-                      context: context,
-                      position: position,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 12,
-                      items: [
-                        if (otherSizes.contains(SlotSize.large))
-                          PopupMenuItem(
-                            value: SlotSize.large,
-                            child: Row(
-                              children: [
-                                Icon(Icons.crop_16_9, color: Colors.redAccent),
-                                SizedBox(width: 12),
-                                Text(
-                                  'Large',
-                                  style: TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ),
-                          ),
-                        if (otherSizes.contains(SlotSize.medium))
-                          PopupMenuItem(
-                            value: SlotSize.medium,
-                            child: Row(
-                              children: [
-                                Icon(Icons.crop_7_5, color: Colors.blueAccent),
-                                SizedBox(width: 12),
-                                Text(
-                                  'Medium',
-                                  style: TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ),
-                          ),
-                        if (otherSizes.contains(SlotSize.small))
-                          PopupMenuItem(
-                            value: SlotSize.small,
-                            child: Row(
-                              children: [
-                                Icon(Icons.crop_square, color: Colors.green),
-                                SizedBox(width: 12),
-                                Text(
-                                  'Small',
-                                  style: TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    );
-                    if (newSize != null && newSize != paddedRow[i].size) {
-                      final willDestroy = _willDestroyItems(row, i, newSize);
-                      if (willDestroy) {
-                        final confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: const Text('Warning'),
-                            content: const Text(
-                              'Changing the size will destroy one or more items. Continue?',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context, false),
-                                child: const Text('Cancel'),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.pop(context, true),
-                                child: const Text('Continue'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirm != true) return;
-                      }
-                      setState(() {
-                        _changeCellSize(row, i, newSize, rowIndex);
-                      });
-                    }
-                  },
-                  child: DragTarget<String>(
-                    onWillAccept: (itemId) => true,
-                    onAccept: (itemId) {
-                      setState(() {
-                        final targetItemId = paddedRow[i].itemId;
-                        if (targetItemId != null) {
-                          // Swap items
-                          // Find the dragged item and the target item
-                          final draggedItem = items.firstWhere(
-                            (it) => it.id == itemId,
-                          );
-                          final targetItem = items.firstWhere(
-                            (it) => it.id == targetItemId,
-                          );
-                          // Swap their sizes
-                          final tempSize = draggedItem.size;
-                          draggedItem.size = targetItem.size;
-                          targetItem.size = tempSize;
-                          // Swap their slot assignments
-                          paddedRow[i].itemId = itemId;
-                          // Find the slot that had the dragged item
-                          for (final r in rows) {
-                            for (final slot in r.slots) {
-                              if (slot != paddedRow[i] &&
-                                  slot.itemId == itemId) {
-                                slot.itemId = targetItemId;
-                              }
-                            }
-                          }
-                        } else {
-                          // Move as before
-                          for (final r in rows) {
-                            for (final slot in r.slots) {
-                              if (slot.itemId == itemId) slot.itemId = null;
-                            }
-                          }
-                          paddedRow[i].itemId = itemId;
-                          final item = items.firstWhere(
-                            (it) => it.id == itemId,
-                          );
-                          item.size = paddedRow[i].size;
-                        }
-                      });
-                      _saveConfigOnChange();
-                    },
-                    builder: (context, candidateData, rejectedData) {
-                      final item = paddedRow[i].itemId != null
-                          ? items.firstWhere(
-                              (it) => it.id == paddedRow[i].itemId,
-                            )
-                          : null;
-                      final isActive = candidateData.isNotEmpty;
-                      if (item != null) {
-                        return _locked
-                            ? AnimatedContainer(
-                                duration: const Duration(milliseconds: 500),
-                                curve: Curves.easeInOut,
-                                width: paddedRow[i].size == SlotSize.small
-                                    ? smallWidth
-                                    : paddedRow[i].size == SlotSize.medium
-                                    ? mediumWidth
-                                    : largeWidth,
-                                height: cellHeight,
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Container(
-                                    key: ValueKey(item.id),
-                                    color: item.color,
-                                    child: Center(
-                                      child: Text(
-                                        item.label,
-                                        style: TextStyle(
-                                          fontSize:
-                                              paddedRow[i].size ==
-                                                  SlotSize.large
-                                              ? 32
-                                              : paddedRow[i].size ==
-                                                    SlotSize.medium
-                                              ? 24
-                                              : 18,
-                                          color: Colors.black,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : LongPressDraggable<String>(
-                                data: item.id,
-                                feedback: SizedBox(
-                                  width: paddedRow[i].size == SlotSize.small
-                                      ? smallWidth
-                                      : paddedRow[i].size == SlotSize.medium
-                                      ? mediumWidth
-                                      : largeWidth,
-                                  height: cellHeight,
-                                  child: _WobbleFeedback(
-                                    color: item.color,
-                                    label: item.label,
-                                    fontSize:
-                                        paddedRow[i].size == SlotSize.large
-                                        ? 32
-                                        : paddedRow[i].size == SlotSize.medium
-                                        ? 24
-                                        : 18,
-                                    borderRadius: 8,
-                                  ),
-                                ),
-                                childWhenDragging: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 150),
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                      color: Colors.grey[400]!,
-                                      width: 1,
-                                      style: BorderStyle.solid,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const SizedBox.expand(),
-                                ),
-                                child: Stack(
-                                  children: [
-                                    AnimatedScale(
-                                      scale: isActive ? 1.08 : 1.0,
-                                      duration: const Duration(
-                                        milliseconds: 180,
-                                      ),
-                                      curve: Curves.easeInOut,
-                                      child: AnimatedContainer(
-                                        duration: const Duration(
-                                          milliseconds: 500,
-                                        ),
-                                        curve: Curves.easeInOut,
-                                        width:
-                                            paddedRow[i].size == SlotSize.small
-                                            ? smallWidth
-                                            : paddedRow[i].size ==
-                                                  SlotSize.medium
-                                            ? mediumWidth
-                                            : largeWidth,
-                                        height: cellHeight,
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          child: Container(
-                                            key: ValueKey(item.id),
-                                            color: item.color,
-                                            child: Center(
-                                              child: Text(
-                                                item.label,
-                                                style: TextStyle(
-                                                  fontSize:
-                                                      paddedRow[i].size ==
-                                                          SlotSize.large
-                                                      ? 32
-                                                      : paddedRow[i].size ==
-                                                            SlotSize.medium
-                                                      ? 24
-                                                      : 18,
-                                                  color: Colors.black,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    // Minus button (unlocked only)
-                                    if (!_locked && item != null)
-                                      Positioned(
-                                        bottom: 2,
-                                        right: 2,
-                                        child: SizedBox(
-                                          width: 24,
-                                          height: 24,
-                                          child: IconButton(
-                                            padding: EdgeInsets.zero,
-                                            icon: Icon(
-                                              Icons.remove_circle_outline,
-                                              size: 20,
-                                              color: Colors.red[400],
-                                            ),
-                                            tooltip: 'Delete item',
-                                            onPressed: () {
-                                              setState(() {
-                                                items.removeWhere(
-                                                  (it) => it.id == item.id,
-                                                );
-                                                paddedRow[i].itemId = null;
-                                              });
-                                              _saveConfigOnChange();
-                                            },
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              );
-                      } else {
-                        if (isActive) {
-                          return ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 150),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: Colors.black54,
-                                  width: 2,
-                                  style: BorderStyle.solid,
-                                ),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: CustomPaint(
-                                painter: _DottedBorderPainter(),
-                                child: const SizedBox.expand(),
-                              ),
-                            ),
-                          );
-                        } else if (_locked) {
-                          // When locked, blank cell: no border, no background
-                          return ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 150),
-                              decoration: const BoxDecoration(
-                                color: Colors.transparent,
-                                borderRadius: BorderRadius.all(
-                                  Radius.circular(8),
-                                ),
-                              ),
-                              child: const SizedBox.expand(),
-                            ),
-                          );
-                        } else {
-                          // Editable, empty cell: show + button and minus
-                          return Stack(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 150),
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                      color: Colors.grey[400]!,
-                                      width: 1,
-                                      style: BorderStyle.solid,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Center(
-                                    child: IconButton(
-                                      icon: const Icon(
-                                        Icons.add,
-                                        size: 28,
-                                        color: Colors.grey,
-                                      ),
-                                      tooltip: 'Add item',
-                                      onPressed: () {
-                                        final newId =
-                                            'new_${DateTime.now().millisecondsSinceEpoch}_${math.Random().nextInt(10000)}';
-                                        final newLabel =
-                                            'New ${items.length + 1}';
-                                        final newColor = _itemColorFromIndex(
-                                          context,
-                                          items.length,
-                                        );
-                                        final newItem = ItemData(
-                                          id: newId,
-                                          size: paddedRow[i].size,
-                                          color: newColor,
-                                          label: newLabel,
-                                        );
-                                        setState(() {
-                                          items.add(newItem);
-                                          paddedRow[i].itemId = newId;
-                                        });
-                                        _saveConfigOnChange();
-                                      },
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              // No minus button for empty cells
-                            ],
-                          );
-                        }
-                      }
-                    },
-                  ),
+                child: _buildSlot(
+                  context,
+                  rowId,
+                  allSlots,
+                  i,
+                  isLocked,
+                  smallWidth,
+                  mediumWidth,
+                  largeWidth,
+                  cellHeight,
                 ),
               ),
-              if (i < paddedRow.length - 1) SizedBox(width: gap),
             ],
           ],
         ),
       ),
     );
   }
-}
 
-class _DottedBorderPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.black54
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-    const dashWidth = 6.0;
-    const dashSpace = 4.0;
-    final borderRadius = 8.0;
-    final rect = Rect.fromLTWH(0, 0, size.width, size.height);
-    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(borderRadius));
-    _drawDashedRRect(canvas, rrect, paint, dashWidth, dashSpace);
+  Widget _buildSlot(
+    BuildContext context,
+    String rowId,
+    List<SlotData> row,
+    int index,
+    bool isLocked,
+    double smallWidth,
+    double mediumWidth,
+    double largeWidth,
+    double cellHeight,
+  ) {
+    final slot = row[index];
+    final item = slot.itemId != null
+        ? ref
+              .read(dashboardProvider)
+              .items
+              .firstWhere(
+                (it) => it.id == slot.itemId,
+                orElse: () => ItemData(
+                  id: 'err',
+                  size: SlotSize.small,
+                  color: Colors.grey,
+                  label: 'Error',
+                ),
+              )
+        : null;
+
+    // If item specific widget rendering logic
+    Widget itemWidget = const SizedBox();
+    if (item != null && item.id != 'err') {
+      final onTap = item.onTap ?? () => _handleWidgetTap(item);
+      itemWidget = _buildItemWidget(item, onTap: onTap);
+    } else if (!isLocked) {
+      itemWidget = Center(child: Icon(Icons.add, color: Colors.grey[400]));
+    }
+
+    final content = ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: item != null && item.id != 'err'
+          ? itemWidget // The widget itself handles decoration
+          : Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey[300]!, width: 1),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: itemWidget,
+            ),
+    );
+
+    if (isLocked) {
+      // In locked mode, just display content
+      return content;
+    }
+
+    // In unlocked mode, handle interactions (Double tap resize, Drag and Drop)
+    return DragTarget<String>(
+      onWillAccept: (_) => true,
+      onAccept: (droppedItemId) {
+        final dashboard = ref.read(dashboardProvider);
+        final rowIndex = dashboard.rows.indexWhere((r) => r.rowId == rowId);
+        if (rowIndex == -1) return;
+        final slotId = row[index].id;
+
+        ref
+            .read(dashboardProvider.notifier)
+            .moveItem(droppedItemId, rowId, slotId);
+      },
+      builder: (context, candidateData, rejectedData) {
+        final isHovered = candidateData.isNotEmpty;
+
+        // Only apply wobble if THIS item is being dragged
+        Widget displayWidget = content;
+        if (_draggingItemId == item?.id) {
+          displayWidget = _Wobble(child: content);
+        }
+
+        if (isHovered) {
+          displayWidget = Container(
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: Theme.of(context).primaryColor,
+                width: 2,
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Opacity(opacity: 0.5, child: displayWidget),
+          );
+        } else if (item == null && !isLocked) {
+          // Empty slot placeholder - always tappable
+          displayWidget = GestureDetector(
+            onTap: () => _showAddItemDialog(context, rowId, slot),
+            onDoubleTapDown: (details) =>
+                _lastTapDownPosition = details.globalPosition,
+            onDoubleTap: () => _showResizeDialog(context, rowId, slot.id),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.grey[50],
+                border: Border.all(color: Colors.grey[200]!, width: 1),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.add_circle_outline,
+                      color: Colors.grey[400],
+                      size: 28,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Add Widget',
+                      style: TextStyle(
+                        color: Colors.grey[500],
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        if (item == null) return displayWidget;
+
+        return LongPressDraggable<String>(
+          data: item.id,
+          onDragStarted: () {
+            setState(() => _draggingItemId = item.id);
+          },
+          onDragEnd: (_) {
+            setState(() => _draggingItemId = null);
+          },
+          onDraggableCanceled: (_, __) {
+            setState(() => _draggingItemId = null);
+          },
+          feedback: Material(
+            color: Colors.transparent,
+            elevation: 8,
+            borderRadius: BorderRadius.circular(16),
+            child: Transform.scale(
+              scale: 1.05,
+              child: Transform.rotate(
+                angle: 0.05, // ~2.8 degrees tilt
+                child: _Wobble(
+                  child: SizedBox(
+                    width: slot.size == SlotSize.small
+                        ? smallWidth
+                        : slot.size == SlotSize.medium
+                        ? mediumWidth
+                        : largeWidth,
+                    height: cellHeight,
+                    child: Opacity(opacity: 0.9, child: content),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          childWhenDragging: Container(
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: Colors.grey.withOpacity(0.3),
+                style: BorderStyle.solid,
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Interaction Wrapper for Tap/DoubleTap
+              // Interaction Wrapper for DoubleTap (Resize)
+              GestureDetector(
+                onDoubleTapDown: (details) =>
+                    _lastTapDownPosition = details.globalPosition,
+                onDoubleTap: () => _showResizeDialog(context, rowId, slot.id),
+                child: displayWidget,
+              ),
+              if (!isLocked)
+                Positioned(
+                  right: -6,
+                  top: -6,
+                  child: GestureDetector(
+                    onTap: () => ref
+                        .read(dashboardProvider.notifier)
+                        .removeItem(item.id),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black26,
+                            blurRadius: 2,
+                            offset: Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.close,
+                        size: 14,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
-  void _drawDashedRRect(
-    Canvas canvas,
-    RRect rrect,
-    Paint paint,
-    double dashWidth,
-    double dashSpace,
-  ) {
-    final path = Path()..addRRect(rrect);
-    final metrics = path.computeMetrics().toList();
-    for (final metric in metrics) {
-      double distance = 0.0;
-      while (distance < metric.length) {
-        final next = distance + dashWidth;
-        final extractPath = metric.extractPath(distance, next);
-        canvas.drawPath(extractPath, paint);
-        distance = next + dashSpace;
-      }
+  Widget _buildItemWidget(ItemData item, {VoidCallback? onTap}) {
+    // Build the widget
+    Widget widget;
+    switch (item.type) {
+      case DashboardWidgetType.accountBalance:
+      case DashboardWidgetType.recentTransactions:
+        widget = AccountWidget(item: item, onTap: onTap);
+        break;
+      case DashboardWidgetType.lifeEvents:
+        widget = LifeEventWidget(item: item, onTap: onTap);
+        break;
+      case DashboardWidgetType.services:
+        widget = QuickLinkWidget(item: item, onTap: onTap);
+        break;
+      default:
+        // Fallback generic
+        widget = Container(
+          color: item.color,
+          alignment: Alignment.center,
+          child: Text(
+            item.label,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        );
+    }
+
+    // Wrap in GestureDetector for interactivity
+    // Use custom onTap if provided, otherwise use default behavior
+    return widget;
+  }
+
+  void _handleWidgetTap(ItemData item) {
+    // Default tap handlers based on widget type
+    switch (item.type) {
+      case DashboardWidgetType.accountBalance:
+      case DashboardWidgetType.recentTransactions:
+        // TODO: Navigate to account detail screen
+        // For now, show a snackbar
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Account detail screen coming soon'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+        break;
+
+      case DashboardWidgetType.lifeEvents:
+        // TODO: Navigate to event detail screen
+        // For now, show a dialog with event info
+        final eventId = item.config['eventId'];
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Life Event'),
+            content: Text('Event ID: $eventId\n\nDetail screen coming soon.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        break;
+
+      case DashboardWidgetType.services:
+        // Special case: Freeze Card has toggle interaction, don't show dialog
+        final serviceType = item.config['serviceType'];
+        if (serviceType == 'freeze') {
+          return; // Let the toggle handle interaction
+        }
+
+        // Show "not active" dialog for other quick links
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Quick Link'),
+            content: const Text('This quick link is not active yet.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        break;
+
+      default:
+        break;
     }
   }
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  void _showResizeDialog(BuildContext context, String rowId, String slotId) {
+    final dashboard = ref.read(dashboardProvider);
+
+    // Find the row by ID
+    final rowIndex = dashboard.rows.indexWhere((r) => r.rowId == rowId);
+    if (rowIndex == -1) return;
+    final rowData = dashboard.rows[rowIndex];
+
+    // Re-calculate the full list of slots (actual + empty placeholders)
+    int occupiedCellsCount = 0;
+    for (final s in rowData.slots) {
+      occupiedCellsCount += s.size == SlotSize.small
+          ? 1
+          : s.size == SlotSize.medium
+          ? 2
+          : 4;
+    }
+    final emptyCells = cellsPerRow - occupiedCellsCount;
+    final allSlots = [...rowData.slots];
+    for (int i = 0; i < emptyCells; i++) {
+      allSlots.add(
+        SlotData(id: 'empty_${rowId}_$i', size: SlotSize.small, itemId: null),
+      );
+    }
+
+    final slot = allSlots.firstWhere(
+      (s) => s.id == slotId,
+      orElse: () => allSlots.first,
+    );
+
+    // Find the item if this slot has one
+    final item = slot.itemId != null
+        ? dashboard.items.firstWhere(
+            (it) => it.id == slot.itemId,
+            orElse: () => ItemData(
+              id: 'temp',
+              size: SlotSize.small,
+              color: Colors.grey,
+              label: 'Temp',
+            ),
+          )
+        : null;
+
+    // Calculate available sizes based on row space
+    final List<SlotSize> availableSizes = [];
+
+    // Count occupied cells (Only other slots WITH ITEMIDs count as blocking space)
+    int occupiedCells = 0;
+    for (var s in rowData.slots) {
+      if (s.id != slot.id && s.itemId != null) {
+        occupiedCells += s.size == SlotSize.small
+            ? 1
+            : s.size == SlotSize.medium
+            ? 2
+            : 4;
+      }
+    }
+
+    // Check which sizes fit
+    if (occupiedCells + 1 <= cellsPerRow) availableSizes.add(SlotSize.small);
+    if (occupiedCells + 2 <= cellsPerRow) {
+      // Check content requirements only if item exists
+      final requiresMediumOrLarger =
+          item?.type == DashboardWidgetType.recentTransactions;
+      if (!requiresMediumOrLarger || true) {
+        availableSizes.add(SlotSize.medium);
+      }
+    }
+    if (occupiedCells + 4 <= cellsPerRow) {
+      availableSizes.add(SlotSize.large);
+    }
+
+    // Remove current size from options
+    availableSizes.remove(slot.size);
+
+    if (availableSizes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No other sizes available for this position'),
+        ),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Resize Widget'),
+        contentPadding: const EdgeInsets.all(20),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Select new size for this position:',
+              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                ...availableSizes.map((size) {
+                  final label = _getSizeLabel(size);
+                  final columns = size == SlotSize.small
+                      ? 1
+                      : size == SlotSize.medium
+                      ? 2
+                      : 4;
+
+                  return InkWell(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      final isPlaceholder = slot.id.startsWith('empty_');
+                      if (isPlaceholder) {
+                        ref
+                            .read(dashboardProvider.notifier)
+                            .cyclePlaceholderSize(rowData.rowId, slot.id, size);
+                      } else {
+                        ref
+                            .read(dashboardProvider.notifier)
+                            .cycleSlotSize(
+                              rowData.rowId,
+                              slot.id,
+                              targetSize: size,
+                            );
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      width: 140,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border.all(
+                          color: Colors.grey[300]!,
+                          width: 1.5,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.05),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Visual indicator of size
+                          Container(
+                            height: 48, // Taller preview area
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            alignment: Alignment.center,
+                            child: Row(
+                              children: List.generate(4, (i) {
+                                return Expanded(
+                                  child: Container(
+                                    height: 32,
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: i < columns
+                                          ? (item?.color ??
+                                                Theme.of(context).primaryColor)
+                                          : Colors.grey[100],
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: i < columns
+                                          ? null
+                                          : Border.all(
+                                              color: Colors.grey[200]!,
+                                              width: 1,
+                                            ),
+                                    ),
+                                    child: i < columns && i == 0
+                                        ? const Center(
+                                            child: Icon(
+                                              Icons.check_circle,
+                                              size: 14,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                );
+                              }),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            label,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _getSizeLabel(SlotSize size) {
+    switch (size) {
+      case SlotSize.small:
+        return 'Small (1 column)';
+      case SlotSize.medium:
+        return 'Medium (2 columns)';
+      case SlotSize.large:
+        return 'Large (full width)';
+    }
+  }
+
+  void _showAddItemDialog(BuildContext context, String rowId, SlotData slot) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _AddWidgetSheet(
+        slotSize: slot.size,
+        onAdd: (type, label, color, config) {
+          _addNewItem(rowId, slot, type, label, color, config);
+          Navigator.pop(ctx);
+        },
+      ),
+    );
+  }
+
+  void _addNewItem(
+    String rowId,
+    SlotData slot,
+    DashboardWidgetType type,
+    String label,
+    Color color,
+    Map<String, dynamic> config,
+  ) {
+    final newItem = ItemData(
+      id: UniqueKey().toString(),
+      size: slot.size,
+      color: color,
+      label: label,
+      type: type,
+      config: config,
+    );
+
+    // Update state
+    ref.read(dashboardProvider.notifier).addItem(newItem);
+
+    final dashboard = ref.read(dashboardProvider);
+    final rowIndex = dashboard.rows.indexWhere((r) => r.rowId == rowId);
+    if (rowIndex == -1) return;
+    final isPlaceholder = slot.id.startsWith('empty_');
+
+    if (isPlaceholder) {
+      // Create a persistent slot from placeholder
+      ref
+          .read(dashboardProvider.notifier)
+          .addPlaceholderToRow(rowId, slot.size, itemId: newItem.id);
+    } else {
+      // Assign to existing slot
+      final rows = ref.read(dashboardProvider).rows;
+      final row = rows[rowIndex];
+      final newSlots = [...row.slots];
+      final idx = newSlots.indexWhere((s) => s.id == slot.id);
+      if (idx != -1) {
+        newSlots[idx] = SlotData(
+          id: slot.id,
+          size: slot.size,
+          itemId: newItem.id,
+        );
+        ref.read(dashboardProvider.notifier).updateRowSlots(rowIndex, newSlots);
+      }
+    }
+  }
 }
 
-class _WobbleFeedback extends StatefulWidget {
-  final Color color;
-  final String label;
-  final double fontSize;
-  final double borderRadius;
-  const _WobbleFeedback({
-    required this.color,
-    required this.label,
-    required this.fontSize,
-    required this.borderRadius,
-  });
+class _Wobble extends StatefulWidget {
+  final Widget child;
+  const _Wobble({required this.child});
 
   @override
-  State<_WobbleFeedback> createState() => _WobbleFeedbackState();
+  State<_Wobble> createState() => _WobbleState();
 }
 
-class _WobbleFeedbackState extends State<_WobbleFeedback>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+class _WobbleState extends State<_Wobble> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _animation;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
+      duration: const Duration(milliseconds: 300),
       vsync: this,
-      duration: const Duration(milliseconds: 1300),
-    )..repeat();
+    );
+    _animation = Tween<double>(
+      begin: -0.015,
+      end: 0.015,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+    _controller.repeat(reverse: true);
   }
 
   @override
@@ -1050,36 +816,433 @@ class _WobbleFeedbackState extends State<_WobbleFeedback>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final t = _controller.value;
-        final angle = 0.14 * math.sin(2 * math.pi * t * 2);
-        return Transform.rotate(angle: angle, child: child);
-      },
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(widget.borderRadius),
-        child: Container(
-          color: widget.color,
-          child: Center(
-            child: Text(
-              widget.label,
-              style: TextStyle(
-                fontSize: widget.fontSize,
-                color: Colors.black,
-                fontWeight: FontWeight.normal,
-                decoration: TextDecoration.none,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    return RotationTransition(turns: _animation, child: widget.child);
   }
 }
 
-class RowData {
-  final String rowId;
-  final List<SlotData> slots;
-  RowData({required this.rowId, required this.slots});
+class _AddWidgetSheet extends ConsumerStatefulWidget {
+  final Function(DashboardWidgetType, String, Color, Map<String, dynamic>)
+  onAdd;
+  final SlotSize slotSize;
+
+  const _AddWidgetSheet({required this.onAdd, required this.slotSize});
+
+  @override
+  ConsumerState<_AddWidgetSheet> createState() => _AddWidgetSheetState();
+}
+
+class _AddWidgetSheetState extends ConsumerState<_AddWidgetSheet> {
+  int _step = 0; // 0: Category, 1: Specific Item, 2: View Type
+  String? _selectedCategory;
+  Map<String, dynamic>?
+  _selectedItemData; // {'id', 'name', 'type', 'accountObject'}
+
+  // Stub data for flow
+  final _categories = ['Your products', 'Your goals', 'Quick links'];
+
+  final _serviceItems = [
+    {'id': 'chat', 'name': 'Chat Support', 'type': 'service'},
+    {'id': 'freeze', 'name': 'Freeze Card', 'type': 'service'},
+    {'id': 'branch', 'name': 'Find Branch', 'type': 'service'},
+    {'id': 'statement', 'name': 'Statements', 'type': 'service'},
+    {'id': 'transfer', 'name': 'Transfer Money', 'type': 'service'},
+    {'id': 'budget', 'name': 'Budget Tools', 'type': 'service'},
+  ];
+
+  void _onCategorySelected(String category) {
+    setState(() {
+      _selectedCategory = category;
+      _step = 1;
+    });
+  }
+
+  void _onItemSelected(Map<String, dynamic> item) {
+    if (_selectedCategory == 'Quick links') {
+      widget.onAdd(
+        DashboardWidgetType.services,
+        item['name'],
+        Colors.purpleAccent,
+        {'serviceType': item['id']},
+      );
+    } else if (_selectedCategory == 'Your goals') {
+      widget.onAdd(
+        DashboardWidgetType.lifeEvents,
+        item['name'],
+        Colors.orangeAccent,
+        {'eventId': item['id']},
+      );
+    } else {
+      // Banking
+      setState(() {
+        _selectedItemData = item;
+        _step = 2;
+      });
+    }
+  }
+
+  void _onViewTypeSelected(String viewType) {
+    widget.onAdd(
+      DashboardWidgetType.accountBalance,
+      _selectedItemData!['name'],
+      Colors.blueAccent,
+      {'accountId': _selectedItemData!['id'], 'viewType': viewType},
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: const EdgeInsets.all(16),
+      height: MediaQuery.of(context).size.height * 0.7,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              if (_step > 0)
+                IconButton(
+                  onPressed: () => setState(() => _step--),
+                  icon: const Icon(Icons.arrow_back),
+                ),
+              Expanded(
+                child: Text(
+                  _step == 0
+                      ? 'Select Category'
+                      : _step == 1
+                      ? 'Select Item'
+                      : 'Select View',
+                  style: Theme.of(context).textTheme.titleLarge,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(width: 48),
+            ],
+          ),
+          const Divider(),
+          Expanded(child: _buildStepContent()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStepContent() {
+    if (_step == 0) {
+      return ListView.builder(
+        itemCount: _categories.length,
+        itemBuilder: (context, index) {
+          final cat = _categories[index];
+          return ListTile(
+            title: Text(cat),
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () => _onCategorySelected(cat),
+          );
+        },
+      );
+    } else if (_step == 1) {
+      return _buildItemList();
+    } else {
+      return _buildViewTypeSelection();
+    }
+  }
+
+  Widget _buildItemList() {
+    if (_selectedCategory == 'Your products') {
+      // Fetch REAL accounts (multiple)
+      final accountsAsync = ref.watch(accountsProvider);
+
+      return accountsAsync.when(
+        data: (accounts) {
+          print(
+            'DEBUG _AddWidgetSheet: Building list with ${accounts.length} accounts',
+          );
+          for (var i = 0; i < accounts.length; i++) {
+            print(
+              'DEBUG _AddWidgetSheet: Account[$i]: id=${accounts[i].id}, name=${accounts[i].name}, balance=${accounts[i].balance}, type=${accounts[i].type}',
+            );
+          }
+
+          if (accounts.isEmpty) {
+            // Empty state - direct to Products screen
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.account_balance,
+                      size: 64,
+                      color: Colors.grey[300],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No Products Yet',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey[700],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Open an account or apply for a product to add them to your dashboard',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('OK'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 32,
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return ListView.builder(
+            itemCount: accounts.length,
+            itemBuilder: (context, index) {
+              final account = accounts[index];
+              print(
+                'DEBUG _AddWidgetSheet: Rendering index=$index, account: id=${account.id}, name=${account.name}',
+              );
+
+              final icon = account.type == 'checking'
+                  ? Icons.account_balance
+                  : account.type == 'savings'
+                  ? Icons.savings
+                  : Icons.credit_card;
+
+              return ListTile(
+                leading: Icon(icon),
+                title: Text(account.name),
+                subtitle: Text(account.accountNumber),
+                trailing: Text(
+                  '\$${account.balance.abs().toStringAsFixed(2)}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: account.balance < 0 ? Colors.red : Colors.green,
+                  ),
+                ),
+                onTap: () => _onItemSelected({
+                  'id': account.id,
+                  'name': account.name,
+                  'type': account.type ?? 'checking',
+                }),
+              );
+            },
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, st) => Center(child: Text('Error: $e')),
+      );
+    }
+
+    if (_selectedCategory == 'Your goals') {
+      final eventsAsync = ref.watch(financialEventsProvider);
+
+      return eventsAsync.when(
+        data: (events) {
+          if (events.isEmpty) {
+            // Empty state - direct to Products screen
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.event, size: 64, color: Colors.grey[300]),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No Goals Yet',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey[700],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Create a financial goal in the Products section to track them here',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('OK'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 32,
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return ListView.builder(
+            itemCount: events.length,
+            itemBuilder: (context, index) {
+              final event = events[index];
+              final daysUntil = event.date.difference(DateTime.now()).inDays;
+
+              return ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: Theme.of(
+                    context,
+                  ).primaryColor.withOpacity(0.1),
+                  child: Icon(
+                    Icons.event,
+                    color: Theme.of(context).primaryColor,
+                  ),
+                ),
+                title: Text(event.title),
+                subtitle: Text('$daysUntil days away'),
+                onTap: () => _onItemSelected({
+                  'id': event.id,
+                  'name': event.title,
+                  'type': 'event',
+                }),
+              );
+            },
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, st) => Center(child: Text('Error: $e')),
+      );
+    }
+
+    final items = _serviceItems;
+
+    return ListView.builder(
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        return ListTile(
+          title: Text(item['name'] as String),
+          subtitle: Text(item['type'] as String),
+          onTap: () => _onItemSelected(item),
+        );
+      },
+    );
+  }
+
+  Widget _buildViewTypeSelection() {
+    // Filter Logic:
+    // If slotSize is Small, disable "Transactions" (requires Medium/Large)
+    final canShowTransactions = widget.slotSize != SlotSize.small;
+
+    return ListView(
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8.0),
+          child: Text(
+            'Select how you want this to look:',
+            style: TextStyle(color: Colors.grey),
+          ),
+        ),
+
+        InkWell(
+          onTap: () => _onViewTypeSelected('balance'),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Balance View',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                AbsorbPointer(
+                  child: SizedBox(
+                    height: 100,
+                    width: 180,
+                    child: AccountWidget(
+                      item: ItemData(
+                        id: 'preview_1',
+                        size: SlotSize.medium,
+                        color: Colors.blueAccent,
+                        label: 'Balance',
+                        type: DashboardWidgetType.accountBalance,
+                        config: {
+                          'viewType': 'balance',
+                          'accountId':
+                              _selectedItemData!['id'], // Use selected account
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Divider(),
+
+        if (!canShowTransactions)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16.0),
+            child: Text(
+              'Recent Transactions view requires a medium or large tile.',
+              style: TextStyle(
+                color: Colors.orange,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          )
+        else
+          InkWell(
+            onTap: () => _onViewTypeSelected('transactions'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Recent Activity View',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  AbsorbPointer(
+                    child: SizedBox(
+                      height: 100,
+                      width: 320,
+                      child: AccountWidget(
+                        item: ItemData(
+                          id: 'preview_2',
+                          size: SlotSize.large,
+                          color: Colors.green,
+                          label: 'Transactions',
+                          type: DashboardWidgetType.recentTransactions,
+                          config: {
+                            'viewType': 'transactions',
+                            'accountId':
+                                _selectedItemData!['id'], // Use selected account
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

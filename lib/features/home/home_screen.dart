@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'widgets/profile_icon_button.dart';
 import '../auth/providers/auth_provider.dart';
 import '../auth/models/user_persona.dart';
-import '../banking/banking_provider.dart'; // Reuse transaction provider
+import 'swappable_dashboard/swappable_dashboard.dart'; // Import DashboardArea
+import 'swappable_dashboard/dashboard_config.dart'; // Import Provider
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -12,12 +12,26 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final persona = ref.watch(authProvider);
-    final transactionsAsync = ref.watch(transactionsProvider);
+    final isLocked = ref.watch(dashboardProvider.select((s) => s.isLocked));
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Home'),
-        actions: const [ProfileIconButton(), SizedBox(width: 8)],
+        actions: [
+          TextButton(
+            onPressed: () => ref.read(dashboardProvider.notifier).toggleLock(),
+            child: Text(
+              isLocked ? 'Customize' : 'Done',
+              style: TextStyle(
+                color: isLocked ? Theme.of(context).primaryColor : Colors.green,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          const ProfileIconButton(),
+          const SizedBox(width: 8),
+        ],
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -25,19 +39,20 @@ class HomeScreen extends ConsumerWidget {
           children: [
             // Welcome Header
             Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Welcome back,',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyLarge?.copyWith(color: Colors.grey[600]),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Colors.grey[600],
+                    ), // Reduced from bodyLarge
                   ),
                   Text(
                     persona?.name ?? 'Guest',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      // Reduced from headlineMedium
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -45,56 +60,21 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
 
-            // Persona Specific Widget
-            if (persona != null) _buildPersonaWidget(context, persona),
+            // Persona Specific Widget (Fixed)
+            // Persona Specific Widget (Fixed)
+            if (persona != null)
+              Padding(
+                padding: const EdgeInsets.only(
+                  bottom: 16.0,
+                ), // Reduced bottom padding
+                child: _buildPersonaWidget(context, persona),
+              ),
 
-            // Recent Transactions (Moved from Banking)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-              child: Text(
-                'Recent Transactions',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            transactionsAsync.when(
-              data: (transactions) => ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: transactions.length > 5
-                    ? 5
-                    : transactions.length, // Limit to 5
-                itemBuilder: (context, index) {
-                  final transaction = transactions[index];
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
-                      child: Icon(
-                        transaction.isDebit
-                            ? Icons.shopping_bag
-                            : Icons.attach_money,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    title: Text(transaction.title),
-                    subtitle: Text(transaction.subtitle),
-                    trailing: Text(
-                      '${transaction.isDebit ? "-" : "+"}${NumberFormat.simpleCurrency().format(transaction.amount)}',
-                      style: TextStyle(
-                        color: transaction.isDebit
-                            ? Colors.black
-                            : Colors.green,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  );
-                },
-              ),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) =>
-                  const Center(child: Text('Failed to load transactions')),
-            ),
+            // Customizable Dashboard Area
+            const DashboardArea(),
+
+            // Bottom padding
+            const SizedBox(height: 48),
           ],
         ),
       ),
@@ -141,16 +121,16 @@ class HomeScreen extends ConsumerWidget {
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12), // Reduced padding
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withOpacity(0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        border: Border.all(color: color.withOpacity(0.3)),
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 32),
-          const SizedBox(width: 16),
+          Icon(icon, color: color, size: 24), // Reduced icon size
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,16 +139,19 @@ class HomeScreen extends ConsumerWidget {
                   title,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: color, // Ensure fully opaque for text
+                    fontSize: 15, // Slightly reduced font size
+                    color: color,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(message, style: const TextStyle(fontSize: 13)),
+                const SizedBox(height: 2),
+                Text(
+                  message,
+                  style: const TextStyle(fontSize: 12),
+                ), // Reduced font size
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: Colors.grey),
+          const Icon(Icons.chevron_right, color: Colors.grey, size: 20),
         ],
       ),
     );

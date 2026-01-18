@@ -1,13 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
-
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
-// ignore: depend_on_referenced_packages
-// ignore: depend_on_referenced_packages
-import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
+import 'connection/connection.dart'
+    if (dart.library.io) 'connection/native.dart'
+    if (dart.library.html) 'connection/web.dart'
+    if (dart.library.js_interop) 'connection/web.dart';
 
 import '../../features/financial_events/models/financial_event.dart';
 
@@ -88,7 +84,7 @@ class OwnedProducts extends Table {
 
 @DriftDatabase(tables: [OwnedProducts, LifeEvents])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase({String dbName = 'db'}) : super(_openConnection(dbName));
+  AppDatabase({String dbName = 'db'}) : super(openConnection(dbName));
 
   @override
   int get schemaVersion => 2; // Incremented version
@@ -162,25 +158,4 @@ class AppDatabase extends _$AppDatabase {
   Future<int> deleteOwnedProduct(int id) {
     return (delete(ownedProducts)..where((t) => t.id.equals(id))).go();
   }
-}
-
-LazyDatabase _openConnection(String dbName) {
-  return LazyDatabase(() async {
-    final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, '$dbName.sqlite'));
-
-    // Also work around limitations on old Android versions
-    if (Platform.isAndroid) {
-      await applyWorkaroundToOpenSqlite3OnOldAndroidVersions();
-    }
-
-    // Make sure the directory exists
-    try {
-      if (!await dbFolder.exists()) {
-        await dbFolder.create(recursive: true);
-      }
-    } catch (_) {}
-
-    return NativeDatabase.createInBackground(file);
-  });
 }

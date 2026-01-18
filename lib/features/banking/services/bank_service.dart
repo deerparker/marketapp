@@ -1,24 +1,98 @@
 import '../banking_provider.dart';
 
 abstract class BankService {
-  Future<Account> getAccount();
-  Future<List<Transaction>> getTransactions();
+  Future<Account> getAccount(String userId);
+  Future<List<Account>> getAccounts(String userId);
+  Future<List<Transaction>> getTransactions(String userId);
 }
 
 class StubBankService implements BankService {
   @override
-  Future<Account> getAccount() async {
+  Future<Account> getAccount(String userId) async {
     await Future.delayed(const Duration(milliseconds: 300));
-    return Account(
-      id: '1',
-      name: 'Main Checking',
-      balance: 12450.75,
-      accountNumber: '**** 4512',
-    );
+    final accounts = await getAccounts(userId);
+    return accounts.first; // Return primary account
   }
 
   @override
-  Future<List<Transaction>> getTransactions() async {
+  Future<List<Account>> getAccounts(String userId) async {
+    await Future.delayed(const Duration(milliseconds: 300));
+
+    // Return different accounts based on user persona/ID
+    // You can customize this based on actual user data
+    if (userId.contains('check')) {
+      // "Budget Conscious" persona
+      return [
+        Account(
+          id: '1',
+          name: 'Basic Checking',
+          balance: 1450.25,
+          accountNumber: '**** 4512',
+          type: 'checking',
+        ),
+        Account(
+          id: '2',
+          name: 'Emergency Savings',
+          balance: 5800.00,
+          accountNumber: '**** 8921',
+          type: 'savings',
+        ),
+      ];
+    } else if (userId.contains('grow')) {
+      // "Growing Family" persona
+      return [
+        Account(
+          id: '1',
+          name: 'Joint Checking',
+          balance: 8920.50,
+          accountNumber: '**** 3467',
+          type: 'checking',
+        ),
+        Account(
+          id: '2',
+          name: 'Family Savings',
+          balance: 28500.00,
+          accountNumber: '**** 7821',
+          type: 'savings',
+        ),
+        Account(
+          id: '3',
+          name: 'Rewards Credit Card',
+          balance: -842.30,
+          accountNumber: '**** 9912',
+          type: 'credit',
+        ),
+      ];
+    } else {
+      // Default/high earner
+      return [
+        Account(
+          id: '1',
+          name: 'Premium Checking',
+          balance: 45280.75,
+          accountNumber: '**** 1234',
+          type: 'checking',
+        ),
+        Account(
+          id: '2',
+          name: 'Investment Savings',
+          balance: 125000.00,
+          accountNumber: '**** 5678',
+          type: 'savings',
+        ),
+        Account(
+          id: '3',
+          name: 'Platinum Credit Card',
+          balance: -3240.80,
+          accountNumber: '**** 9101',
+          type: 'credit',
+        ),
+      ];
+    }
+  }
+
+  @override
+  Future<List<Transaction>> getTransactions(String userId) async {
     await Future.delayed(const Duration(milliseconds: 500));
     return [
       Transaction(
@@ -67,14 +141,20 @@ class StubBankService implements BankService {
 
 class RemoteBankService implements BankService {
   @override
-  Future<Account> getAccount() async {
-    // TODO: Implement API call
+  Future<Account> getAccount(String userId) async {
+    // TODO: Implement API call with userId
     throw UnimplementedError();
   }
 
   @override
-  Future<List<Transaction>> getTransactions() async {
-    // TODO: Implement API call
+  Future<List<Account>> getAccounts(String userId) async {
+    // TODO: Implement API call with userId
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<List<Transaction>> getTransactions(String userId) async {
+    // TODO: Implement API call with userId
     throw UnimplementedError();
   }
 }
