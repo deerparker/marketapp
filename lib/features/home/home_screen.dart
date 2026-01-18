@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'widgets/profile_icon_button.dart';
 import '../auth/providers/auth_provider.dart';
 import '../auth/models/user_persona.dart';
-import 'swappable_dashboard/swappable_dashboard.dart'; // Import DashboardArea
-import 'swappable_dashboard/dashboard_config.dart'; // Import Provider
+import 'swappable_dashboard/views/swappable_dashboard.dart'; // Import DashboardArea
+import 'swappable_dashboard/controllers/dashboard_controller.dart'; // Import Provider
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});

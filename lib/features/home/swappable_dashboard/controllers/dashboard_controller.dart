@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../auth/providers/auth_provider.dart';
-import 'items.dart';
+import '../../../auth/providers/auth_provider.dart';
+import '../models/items.dart';
 
 // State model for the dashboard
 class DashboardState {
