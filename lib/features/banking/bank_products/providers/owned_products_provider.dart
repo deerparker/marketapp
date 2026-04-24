@@ -6,8 +6,8 @@ import '../../../auth/providers/auth_provider.dart';
 
 // Provider for the Database instance
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
-  final user = ref.watch(authProvider);
-  final dbName = user != null ? 'db_${user.id}' : 'db_guest';
+  final userId = ref.watch(authProvider.select((user) => user?.id));
+  final dbName = userId != null ? 'db_$userId' : 'db_guest';
 
   final db = AppDatabase(dbName: dbName);
   // Ensure we close the database when the provider is disposed (e.g. user logs out/switches)
